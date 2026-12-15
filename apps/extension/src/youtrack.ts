@@ -1,5 +1,5 @@
 import type { UiCommentInput } from "@sitecommenter/ui-comments";
-import { getAccessToken } from "./oauth";
+import { getAccessToken, logout } from "./oauth";
 import { TITLE_MAX_LENGTH, loadSettings, type YouTrackSettings } from "./youtrack-config";
 
 type Project = { id: string; name?: string; shortName?: string };
@@ -162,6 +162,7 @@ export async function getCurrentUser(): Promise<YouTrackUser | null> {
 
 export async function loginUser(): Promise<YouTrackUser> {
   const settings = await loadSettings();
+  await logout();
   const token = await getAccessToken();
   return request<YouTrackUser>(token, `${settings.url}/api/users/me?fields=id,login,name,email`);
 }

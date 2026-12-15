@@ -1,7 +1,7 @@
 import {
   DEFAULT_SETTINGS,
-  clearSettings,
   loadSettings,
+  normalizeYouTrackUrl,
   saveSettings,
   type YouTrackSettings,
 } from "./youtrack-config";
@@ -18,6 +18,10 @@ const youtrackLink = document.getElementById("youtrack-link") as HTMLAnchorEleme
 const sitesList = document.getElementById("sites") as HTMLElement;
 const siteInput = document.getElementById("site-input") as HTMLInputElement;
 const siteAdd = document.getElementById("site-add") as HTMLButtonElement;
+const youtrackUrlInput = document.getElementById("youtrack-url") as HTMLInputElement;
+const youtrackUrlSave = document.getElementById("youtrack-url-save") as HTMLButtonElement;
+const youtrackUrlReset = document.getElementById("youtrack-url-reset") as HTMLButtonElement;
+const youtrackUrlHint = document.getElementById("youtrack-url-hint") as HTMLElement;
 
 let settings: YouTrackSettings = { ...DEFAULT_SETTINGS };
 let user: User | null = null;
@@ -32,6 +36,97 @@ function send<T>(message: unknown): Promise<T> {
 function setStatus(text: string, tone: "muted" | "error" | "warn" | "success" = "muted") {
   statusEl.textContent = text;
   statusEl.className = `status${tone === "muted" ? "" : ` is-${tone}`}`;
+}
+
+function updateYouTrackLink() {
+  youtrackLink.href = settings.url;
+  youtrackLink.title = settings.url;
+}
+
+function renderServer() {
+  youtrackUrlInput.placeholder = DEFAULT_SETTINGS.url;
+  youtrackUrlInput.disabled = busy;
+  youtrackUrlSave.disabled = busy;
+  youtrackUrlReset.disabled = busy;
+  youtrackUrlReset.hidden = !settings.customUrl;
+  youtrackUrlHint.textContent = settings.customUrl
+    ? `По умолчанию из сборки: ${DEFAULT_SETTINGS.url}`
+    : "Адрес по умолчанию из сборки. Можно переопределить для этого браузера.";
+}
+
+async function applyYouTrackUrl(
+  rawValue: string
+): Promise<{ status: "invalid" | "unchanged" | "changed"; wasLoggedIn?: boolean }> {
+  const trimmed = rawValue.trim();
+  let nextCustomUrl = "";
+
+  if (trimmed) {
+    const normalized = normalizeYouTrackUrl(trimmed);
+    if (!normalized) {
+      setStatus("Укажите корректный URL YouTrack, например https://yt.example.com", "error");
+      return { status: "invalid" };
+    }
+    nextCustomUrl = normalized === DEFAULT_SETTINGS.url ? "" : normalized;
+  }
+
+  const nextUrl = nextCustomUrl || DEFAULT_SETTINGS.url;
+  if (nextUrl === settings.url && nextCustomUrl === settings.customUrl) {
+    youtrackUrlInput.value = settings.url;
+    return { status: "unchanged" };
+  }
+
+  const wasLoggedIn = Boolean(user);
+  await send({ type: "youtrack:logout" });
+  settings = await saveSettings({ customUrl: nextCustomUrl });
+  user = null;
+  projects = [];
+  issueTypes = [];
+  youtrackUrlInput.value = settings.url;
+  updateYouTrackLink();
+  return { status: "changed", wasLoggedIn };
+}
+
+async function saveYouTrackUrl() {
+  if (busy) return;
+  busy = true;
+  renderAuth();
+  renderSettings();
+  renderServer();
+
+  try {
+    const result = await applyYouTrackUrl(youtrackUrlInput.value);
+    if (result.status === "unchanged") {
+      setStatus("Адрес YouTrack не изменился");
+    } else if (result.status === "changed") {
+      if (!settings.customUrl) {
+        setStatus(
+          result.wasLoggedIn
+            ? "Восстановлен адрес по умолчанию. Войдите в YouTrack заново."
+            : "Восстановлен адрес по умолчанию",
+          "success"
+        );
+      } else {
+        setStatus(
+          result.wasLoggedIn
+            ? "Адрес сохранён. Войдите в YouTrack заново."
+            : "Адрес YouTrack сохранён",
+          "success"
+        );
+      }
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : String(error), "error");
+  } finally {
+    busy = false;
+    renderAuth();
+    renderSettings();
+    renderServer();
+  }
+}
+
+async function resetYouTrackUrl() {
+  youtrackUrlInput.value = "";
+  await saveYouTrackUrl();
 }
 
 function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
@@ -331,9 +426,15 @@ async function login() {
   busy = true;
   renderAuth();
   renderSettings();
-  setStatus("Открываем YouTrack…");
+  renderServer();
 
   try {
+    if (youtrackUrlInput.value.trim() !== settings.url) {
+      const applied = await applyYouTrackUrl(youtrackUrlInput.value);
+      if (applied.status === "invalid") return;
+    }
+
+    setStatus("Открываем YouTrack…");
     const response = await send<{ user?: User; error?: string }>({ type: "youtrack:login" });
     if (!response.user) {
       setStatus(response.error || "Не удалось выполнить вход", "error");
@@ -343,6 +444,7 @@ async function login() {
     busy = false;
     renderAuth();
     renderSettings();
+    renderServer();
     await loadProjects();
     setStatus("Вход выполнен", "success");
   } catch (error) {
@@ -351,6 +453,7 @@ async function login() {
     busy = false;
     renderAuth();
     renderSettings();
+    renderServer();
   }
 }
 
@@ -359,13 +462,15 @@ async function logout() {
   busy = true;
   renderAuth();
   renderSettings();
+  renderServer();
   try {
     await send({ type: "youtrack:logout" });
-    await clearSettings();
+    settings = await loadSettings();
     user = null;
     projects = [];
     issueTypes = [];
-    settings = { ...DEFAULT_SETTINGS };
+    youtrackUrlInput.value = settings.url;
+    updateYouTrackLink();
     setStatus("Вы вышли из YouTrack");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : String(error), "error");
@@ -373,16 +478,25 @@ async function logout() {
     busy = false;
     renderAuth();
     renderSettings();
+    renderServer();
   }
 }
 
 async function init() {
   settings = await loadSettings();
-  youtrackLink.href = settings.url;
-  youtrackLink.title = settings.url;
+  youtrackUrlInput.value = settings.url;
+  updateYouTrackLink();
+  renderServer();
   youtrackLink.addEventListener("click", (event) => {
     event.preventDefault();
     void chrome.tabs.create({ url: settings.url });
+  });
+  youtrackUrlSave.addEventListener("click", () => void saveYouTrackUrl());
+  youtrackUrlReset.addEventListener("click", () => void resetYouTrackUrl());
+  youtrackUrlInput.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void saveYouTrackUrl();
   });
   projectSelect.addEventListener("change", () => void onProjectChange());
   typeSelect.addEventListener("change", () => void onTypeChange());
@@ -397,6 +511,7 @@ async function init() {
   user = response.user || null;
   renderAuth();
   renderSettings();
+  renderServer();
 
   if (user) {
     await loadProjects();

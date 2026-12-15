@@ -44,6 +44,18 @@
         <p class="hint">Проект обязателен: без него задача не создастся. Тип по умолчанию — Bug, если он доступен.</p>
       </section>
 
+      <section id="server" class="server">
+        <div class="server-head">
+          <span>Адрес YouTrack</span>
+          <button id="youtrack-url-reset" class="link-btn" type="button" hidden>Сбросить</button>
+        </div>
+        <div class="url-row">
+          <input id="youtrack-url" type="url" placeholder="https://yt.example.com" spellcheck="false" />
+          <button id="youtrack-url-save" class="btn btn-secondary" type="button">Сохранить</button>
+        </div>
+        <p id="youtrack-url-hint" class="hint"></p>
+      </section>
+
       <p id="status" class="status" role="status"></p>
     </main>
 

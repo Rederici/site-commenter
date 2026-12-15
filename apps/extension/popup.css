@@ -253,6 +253,76 @@ select:disabled {
   font-size: 12px;
 }
 
+.server {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.server-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.link-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.url-row {
+  display: flex;
+  gap: 6px;
+}
+
+.url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.url-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #dbe7ff;
+}
+
+.url-row input:disabled {
+  color: var(--muted);
+  background: #f8fafc;
+}
+
+.url-row .btn {
+  flex: none;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
 .status {
   min-height: 16px;
   margin: 12px 0 0;

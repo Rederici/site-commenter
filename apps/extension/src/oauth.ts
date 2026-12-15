@@ -12,6 +12,7 @@ type StoredAuth = {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number;
+  url?: string;
 };
 
 type StoredPkce = {
@@ -89,6 +90,7 @@ async function requestToken(params: Record<string, string>): Promise<StoredAuth>
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token,
     expiresAt: Date.now() + (Number(payload.expires_in) || 3600) * 1000,
+    url: settings.url,
   };
 }
 
@@ -147,20 +149,25 @@ async function login(): Promise<StoredAuth> {
 }
 
 export async function getAccessToken(options: { interactive?: boolean } = {}): Promise<string> {
+  const settings = await loadSettings();
   const auth = await readAuth();
-  if (auth && auth.expiresAt > Date.now() + 60_000) return auth.accessToken;
+  if (auth && auth.url !== settings.url) {
+    await chrome.storage.local.remove([AUTH_KEY, PKCE_KEY]);
+  } else {
+    if (auth && auth.expiresAt > Date.now() + 60_000) return auth.accessToken;
 
-  if (auth?.refreshToken) {
-    try {
-      const refreshed = await requestToken({
-        grant_type: "refresh_token",
-        refresh_token: auth.refreshToken,
-        client_id: YOUTRACK_CLIENT_ID,
-      });
-      await writeAuth(refreshed);
-      return refreshed.accessToken;
-    } catch {
-      await chrome.storage.local.remove(AUTH_KEY);
+    if (auth?.refreshToken) {
+      try {
+        const refreshed = await requestToken({
+          grant_type: "refresh_token",
+          refresh_token: auth.refreshToken,
+          client_id: YOUTRACK_CLIENT_ID,
+        });
+        await writeAuth(refreshed);
+        return refreshed.accessToken;
+      } catch {
+        await chrome.storage.local.remove(AUTH_KEY);
+      }
     }
   }
 

@@ -14,7 +14,7 @@ import {
   getCurrentUser,
   loginUser,
 } from "./youtrack";
-import { loadSettings } from "./youtrack-config";
+import { clearProjectSettings, loadSettings } from "./youtrack-config";
 
 const SCRIPT_ID = "site-commenter";
 
@@ -105,7 +105,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === "youtrack:logout") {
     logout()
-      .then(() => chrome.storage.local.remove("youtrack.settings"))
+      .then(() => clearProjectSettings())
       .then(() => sendResponse({ ok: true }))
       .catch((error: unknown) =>
         sendResponse({ error: error instanceof Error ? error.message : String(error) })
