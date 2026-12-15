@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type JSX,
+  type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { Annotation, AnnotationTool, Point } from "./types";
@@ -29,12 +30,14 @@ export function AnnotationLayer({
   color,
   annotations,
   onChange,
+  cancelLabelRef,
 }: {
   active: boolean;
   tool: AnnotationTool;
   color: string;
   annotations: Annotation[];
   onChange: (next: Annotation[]) => void;
+  cancelLabelRef?: MutableRefObject<(() => boolean) | null>;
 }) {
   const { labels } = useUiCommentsConfig();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -42,6 +45,23 @@ export function AnnotationLayer({
   const [label, setLabel] = useState<{ at: Point; value: string } | null>(null);
   const labelRef = useRef<{ at: Point; value: string } | null>(null);
   labelRef.current = label;
+
+  useEffect(() => {
+    if (!cancelLabelRef) return;
+    cancelLabelRef.current = () => {
+      if (!labelRef.current) return false;
+      labelRef.current = null;
+      setLabel(null);
+      return true;
+    };
+    return () => {
+      cancelLabelRef.current = null;
+    };
+  }, [cancelLabelRef]);
+
+  useEffect(() => {
+    if (!active) setDraft(null);
+  }, [active]);
 
   // Колесо не должно прокручивать приложение под разметкой.
   useEffect(() => {
@@ -147,6 +167,8 @@ export function AnnotationLayer({
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
+              event.stopPropagation();
+              labelRef.current = null;
               setLabel(null);
               return;
             }

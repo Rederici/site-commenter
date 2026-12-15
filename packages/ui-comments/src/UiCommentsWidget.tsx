@@ -90,6 +90,7 @@ export function UiCommentsWidget() {
   } | null>(null);
   const suppressClick = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const cancelLabelRef = useRef<(() => boolean) | null>(null);
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [withShot, setWithShot] = useState(true);
@@ -237,15 +238,24 @@ export function UiCommentsWidget() {
     if (open) reload();
   }, [open, reload]);
 
-  // Esc возвращает указатель и не даёт «застрять» в инструменте.
+  // Esc: если редактируется надпись — отменяем её; если выбрана разметка —
+  // сбрасываем на курсор; если уже курсор — закрываем окно замечаний.
   useEffect(() => {
-    if (tool === "pointer") return;
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setTool("pointer");
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (cancelLabelRef.current?.()) return;
+      if (tool !== "pointer") {
+        setTool("pointer");
+        return;
+      }
+      if (!busy) setOpenState(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [tool]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, tool, busy, setOpenState]);
 
   // Разметка живёт на конкретном экране: при переходе очищаем, иначе
   // стрелки останутся поверх чужого экрана.
@@ -389,6 +399,7 @@ export function UiCommentsWidget() {
           color={color}
           annotations={annotations}
           onChange={setAnnotations}
+          cancelLabelRef={cancelLabelRef}
         />
       )}
 
