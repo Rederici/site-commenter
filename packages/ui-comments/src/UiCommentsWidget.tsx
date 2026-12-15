@@ -356,6 +356,7 @@ export function UiCommentsWidget() {
         data-ui-comment-skip=""
         style={fabPos ? { left: fabPos.x, top: fabPos.y, right: "auto", bottom: "auto" } : undefined}
         onKeyDown={keepKeysInside}
+        onKeyUp={keepKeysInside}
       >
         <button
           className={`uic-fab${dragging ? " is-dragging" : ""}`}
@@ -391,8 +392,13 @@ export function UiCommentsWidget() {
         />
       )}
 
-      <div className="uic-root" data-ui-comment-skip="" onKeyDown={keepKeysInside}>
-        <section className="uic-panel" aria-label={labels.title}>
+      <div
+        className="uic-root"
+        data-ui-comment-skip=""
+        onKeyDown={keepKeysInside}
+        onKeyUp={keepKeysInside}
+      >
+        <section className="uic-panel" role="dialog" aria-label={labels.title}>
           <header className="uic-head">
             <div>
               <strong>{labels.title}</strong>

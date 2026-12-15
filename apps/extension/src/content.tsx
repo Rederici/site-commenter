@@ -46,9 +46,22 @@ if (!document.getElementById(HOST_ID) && !document.documentElement.hasAttribute(
 function mount() {
   const host = document.createElement("div");
   host.id = HOST_ID;
+  // Страничные capture-слушатели (например, Space/стрелки плеера на window)
+  // срабатывают до shadow root и видят ретаргетированный e.target === host.
+  // role="dialog" сообщает им, что фокус в диалоге и перехватывать клавиши нельзя.
+  host.setAttribute("role", "dialog");
+  host.setAttribute("aria-label", "Замечание");
   document.documentElement.appendChild(host);
 
   const shadow = host.attachShadow({ mode: "open" });
+  const keepKeysInside = (event: Event) => {
+    if (event instanceof KeyboardEvent && event.key === "Escape") return;
+    event.stopPropagation();
+  };
+  shadow.addEventListener("keydown", keepKeysInside);
+  shadow.addEventListener("keyup", keepKeysInside);
+  shadow.addEventListener("keypress", keepKeysInside);
+
   const style = document.createElement("style");
   style.textContent = styles;
   shadow.appendChild(style);

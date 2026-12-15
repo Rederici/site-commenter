@@ -123,6 +123,9 @@ export function AnnotationLayer({
         // управлять видео на странице под слоем. Esc оставляем странице.
         if (event.key !== "Escape") event.stopPropagation();
       }}
+      onKeyUp={(event) => {
+        if (event.key !== "Escape") event.stopPropagation();
+      }}
     >
       <svg className="uic-anno-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         {annotations.map((item) => (
